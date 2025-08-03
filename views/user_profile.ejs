@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= profile.nickname %>님의 프로필</title>
+  <link rel="stylesheet" href="/style.css"/>
+  <style>
+    /* 프로필 내 채팅 박스 전용 스타일(간단) */
+    .chat-wrap{margin-top:16px}
+    .chat-log{
+      height:56vh; min-height:360px; border:1px solid var(--border);
+      border-radius:12px; background:var(--card); overflow:auto; padding:12px; box-shadow:var(--shadow)
+    }
+    .msg{margin:6px 0; display:flex; gap:8px}
+    .msg .bubble{max-width:68%; padding:10px 12px; border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.08)}
+    .me{justify-content:flex-end}
+    .me .bubble{background:linear-gradient(180deg,var(--primary),var(--primary-600)); color:#fff; border-top-right-radius:4px}
+    .peer .bubble{background:var(--bg); border:1px solid var(--border); border-top-left-radius:4px}
+    .meta{font-size:12px; color:var(--subtext); margin-top:2px}
+    .chat-input{display:flex; gap:8px; margin-top:12px}
+    .chat-input textarea{height:48px; resize:none}
+    .chat-input button{white-space:nowrap}
+  </style>
+</head>
+<body>
+<header>
+  <nav>
+    <a href="/">홈</a>
+    <a href="/board/notice">공지사항</a>
+    <a href="/board/free">자유뜰</a>
+    <a href="/board/question">질문뜰</a>
+    <a href="/rules">규칙</a>
+    <% if (user) { %>
+      <a href="/profile">프로필</a>
+      <form action="/logout" method="post" style="display:inline;"><button type="submit">로그아웃</button></form>
+    <% } else { %>
+      <a href="/login">로그인</a>
+      <a href="/signup">회원가입</a>
+    <% } %>
+  </nav>
+</header>
+
+<main>
+  <h1><%= profile.nickname %> <small>(@<%= profile.username %>)</small></h1>
+  <p>권한: <%= profile.role %></p>
+  <% if (profile.bio) { %>
+    <h3>소개</h3>
+    <p><%= profile.bio %></p>
+  <% } %>
+
+  <ul>
+    <li>
+      <strong>팔로워</strong>: <%= (followers||[]).length %> ·
+      <strong>팔로잉</strong>: <%= (following||[]).length %>
+    </li>
+  </ul>
+
+  <% if (user && user.username !== profile.username) { %>
+    <form action="/<%= iFollow ? 'unfollow' : 'follow' %>/<%= profile.username %>" method="post" style="display:inline;">
+      <button type="submit"><%= iFollow ? '언팔로우' : '팔로우' %></button>
+    </form>
+  <% } %>
+
+  <% if (Array.isArray(posts) && posts.length) { %>
+    <h3>작성한 글</h3>
+    <ul>
+      <% posts.forEach(p => { %>
+        <li>
+          <a href="/board/<%= p.board %>/post/<%= p.id %>"><%= p.title %></a>
+          <small> - <%= new Date(p.createdAt).toLocaleString() %> · <a href="/board/<%= p.board %>"><%= p.board %></a></small>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+
+  <!-- 채팅 UI (로그인 사용자만 노출) -->
+  <% if (user && user.username !== profile.username) { %>
+    <section class="chat-wrap">
+      <h3>@<%= profile.username %> 님과의 채팅</h3>
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
+      <div class="chat-input">
+        <textarea id="chatMsg" placeholder="메시지를 입력하세요(Shift+Enter 줄바꿈)"></textarea>
+        <button id="chatSend" type="button">보내기</button>
+      </div>
+    </section>
+  <% } %>
+</main>
+
+<!-- 실시간 채팅 스크립트 -->
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function(){
+  const ME = <%- JSON.stringify(user ? user.username : null) %>;
+  const PEER = <%- JSON.stringify(profile.username) %>;
+  if (!ME || ME === PEER) return; // 게스트/자기자신 프로필은 채팅 안씀
+
+  const logEl = document.getElementById('chatLog');
+  const msgEl = document.getElementById('chatMsg');
+  const sendBtn = document.getElementById('chatSend');
+
+  function renderMsg(m){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + (m.from === ME ? 'me' : 'peer');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = m.message;
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = (m.from === ME ? '나' : '@' + m.from) + ' · ' + new Date(m.createdAt).toLocaleString();
+    wrap.appendChild(bubble); wrap.appendChild(meta);
+    logEl.appendChild(wrap);
+  }
+  function scrollBottom(){ logEl.scrollTop = logEl.scrollHeight; }
+
+  // 1) 히스토리 로드
+  fetch('/api/dm/' + encodeURIComponent(PEER) + '?limit=500')
+    .then(r=>r.json()).then(list => { list.forEach(renderMsg); scrollBottom(); });
+
+  // 2) 소켓 연결 & 방 참가
+  const socket = io({ query: { username: ME } });
+  socket.emit('chat:join', { peer: PEER });
+
+  socket.on('chat:new', (m)=>{
+    if (!m) return;
+    // 내가 당사자일 때만 그리기(같은 룸이지만 double-check)
+    if (!((m.from===ME && m.to===PEER) || (m.from===PEER && m.to===ME))) return;
+    renderMsg(m); scrollBottom();
+  });
+
+  // 3) 전송
+  function send(){
+    const text = (msgEl.value || '').trim();
+    if (!text) return;
+    socket.emit('chat:send', { to: PEER, message: text });
+    // 낙관적 업데이트(서버 브로드캐스트 전 즉시 표시)
+    renderMsg({ from: ME, to: PEER, message: text, createdAt: new Date().toISOString() });
+    scrollBottom();
+    msgEl.value = '';
+  }
+  sendBtn.addEventListener('click', send);
+  msgEl.addEventListener('keydown', (e)=>{
+    if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+  });
+})();
+</script>
+</body>
+</html>

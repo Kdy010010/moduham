@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>모두함께</title>
+  <link rel="stylesheet" href="/style.css"/>
+</head>
+<body>
+<header>
+  <nav>
+    <a href="/">홈</a>
+    <a href="/board/notice">공지사항</a>
+    <a href="/board/free">자유뜰</a>
+    <a href="/board/question">질문뜰</a>
+    <a href="/rules">규칙</a>
+    <% if (user) { %>
+      <a href="/profile">프로필</a>
+      <% if (user.role === 'admin') { %><span>(관리자)</span><% } %>
+      <form action="/logout" method="post" style="display:inline;">
+        <button type="submit">로그아웃</button>
+      </form>
+      <a href="/newboard">새 뜰 만들기</a>
+    <% } else { %>
+      <a href="/login">로그인</a>
+      <a href="/signup">회원가입</a>
+    <% } %>
+  </nav>
+</header>
+<main>
+  <h1>모두함께</h1>
+  <h2 id="boards">게시판 목록</h2>
+  <ul>
+    <% (boards || []).forEach(b => { %>
+      <li><a href="/board/<%= b %>"><%= b %></a></li>
+    <% }) %>
+  </ul>
+</main>
+</body>
+</html>

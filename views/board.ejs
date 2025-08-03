@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= board %> 뜰</title>
+  <link rel="stylesheet" href="/style.css"/>
+</head>
+<body>
+<header>
+  <nav>
+    <a href="/">홈</a>
+    <a href="/board/notice">공지사항</a>
+    <a href="/board/free">자유뜰</a>
+    <a href="/board/question">질문뜰</a>
+    <a href="/rules">규칙</a>
+    <% if (user) { %>
+      <a href="/profile">프로필</a>
+      <% if (user.role === 'admin') { %><span>(관리자)</span><% } %>
+      <form action="/logout" method="post" style="display:inline;"><button type="submit">로그아웃</button></form>
+    <% } else { %>
+      <a href="/login">로그인</a>
+      <a href="/signup">회원가입</a>
+    <% } %>
+  </nav>
+</header>
+<main>
+  <h1><%= board %> 뜰</h1>
+
+  <% if (user) { %>
+    <a href="/board/<%= board %>/new">새 글 작성</a>
+  <% } else { %>
+    <p>※ 로그인하면 글을 작성할 수 있습니다.</p>
+  <% } %>
+
+  <form action="/board/<%= board %>/search" method="get">
+    <input type="text" name="q" placeholder="검색어를 입력하세요" required>
+    <button type="submit">검색</button>
+  </form>
+
+  <ul>
+    <% if (Array.isArray(posts) && posts.length > 0) { %>
+      <% posts.forEach(post => { %>
+        <li>
+          <h2><a href="/board/<%= board %>/post/<%= post.id %>"><%= post.title %></a></h2>
+          <div><%- post.content %></div>
+          <% if (post.file) { %>
+            <p><a href="<%= post.file %>">첨부파일 다운로드</a></p>
+          <% } %>
+          <small>
+            작성일: <%= new Date(post.createdAt).toLocaleString() %>
+            <% if (post.author && post.author.username) { %>
+              · 작성자:
+              <a href="/user/<%= post.author.username %>">
+                <%= post.author.nickname || post.author.username %>
+              </a>
+            <% } %>
+          </small>
+
+          <div>
+            <% if (user) { %>
+              <form action="/board/<%= board %>/post/<%= post.id %>/like" method="POST" style="display:inline;">
+                <button type="submit">좋아요 (<%= post.likes || 0 %>)</button>
+              </form>
+              <form action="/board/<%= board %>/post/<%= post.id %>/dislike" method="POST" style="display:inline;">
+                <button type="submit">싫어요 (<%= post.dislikes || 0 %>)</button>
+              </form>
+            <% } else { %>
+              <p>※ 로그인하면 좋아요/싫어요를 할 수 있습니다. (현재: 👍 <%= post.likes||0 %> / 👎 <%= post.dislikes||0 %>)</p>
+            <% } %>
+          </div>
+
+          <section class="comment">
+            <h3>댓글</h3>
+            <ul>
+              <% (post.comments || []).forEach((comment) => { %>
+                <li>
+                  <p><%= comment.content %></p>
+                  <small>
+                    작성일: <%= new Date(comment.createdAt).toLocaleString() %>
+                    <% if (comment.author && comment.author.username) { %>
+                      · 작성자:
+                      <a href="/user/<%= comment.author.username %>">
+                        <%= comment.author.nickname || comment.author.username %>
+                      </a>
+                    <% } %>
+                  </small>
+                </li>
+              <% }) %>
+            </ul>
+
+            <% if (user) { %>
+              <form action="/board/<%= board %>/post/<%= post.id %>/comment" method="POST">
+                <div>
+                  <label for="content<%= post.id %>">댓글 작성:</label>
+                  <textarea id="content<%= post.id %>" name="comment" required></textarea>
+                </div>
+                <button type="submit">댓글 달기</button>
+              </form>
+            <% } else { %>
+              <p>※ 로그인하면 댓글을 쓸 수 있습니다.</p>
+            <% } %>
+          </section>
+        </li>
+      <% }) %>
+    <% } else { %>
+      <li>게시물이 없습니다.</li>
+    <% } %>
+  </ul>
+</main>
+</body>
+</html>

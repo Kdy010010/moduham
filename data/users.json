@@ -1,0 +1,16 @@
+[
+  {
+    "username": "kdy010010",
+    "password": "$2b$10$/0z7Q9b6GMcA890zwUHFheNMGNmK5vr56z38LcjLhkHdIa3tlS9.e",
+    "nickname": "zzzzz",
+    "bio": "zzzz",
+    "role": "admin"
+  },
+  {
+    "username": "d",
+    "password": "$2b$10$OC5ZVjzZbEbIhCUZUoLuNOERRM1jVnKKZbUh/6udTgUK5aVoO9jLq",
+    "nickname": "d",
+    "bio": "",
+    "role": "user"
+  }
+]

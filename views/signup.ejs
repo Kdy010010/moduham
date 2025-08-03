@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>회원가입</title><link rel="stylesheet" href="/style.css"/></head>
+<body>
+<header>
+  <nav>
+    <a href="/">홈</a>
+    <a href="/board/notice">공지사항</a>
+    <a href="/board/free">자유뜰</a>
+    <a href="/board/question">질문뜰</a>
+    <a href="/login">로그인</a>
+  </nav>
+</header>
+<main>
+  <h1>회원가입</h1>
+  <form method="post" action="/signup">
+    <div><label>아이디 <input name="username" required></label></div>
+    <div><label>닉네임 <input name="nickname"></label></div>
+    <div><label>비밀번호 <input name="password" type="password" required></label></div>
+    <button type="submit">가입</button>
+  </form>
+</main>
+</body>
+</html>
